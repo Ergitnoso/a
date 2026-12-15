@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jukebox</title>
+  <!-- Tailwind CSS -->
+  <script src="./assets/js/tailwindcss.js"></script>
+  <!-- Fonts -->
+  <link rel="stylesheet" href="./assets/fonts/fonts.css">
+  <!-- Phosphor Icons -->
+  <link rel="stylesheet" href="./assets/icons/fill/style.css">
+  <link rel="stylesheet" href="./assets/icons/bold/style.css">
+  <!-- PWA Manifest -->
+  <meta name="theme-color" content="#07080d">
+  <link rel="manifest" href="/Jukebox/manifest.json">
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="./assets/favicons/default.svg">
+
+  <script>
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              display: ['Orbitron', 'sans-serif'],
+              mono: ['Share Tech Mono', 'monospace'],
+            },
+            colors: {
+              neonPink: 'rgb(var(--theme-neonPink-rgb) / <alpha-value>)',
+              neonCyan: 'rgb(var(--theme-neonCyan-rgb) / <alpha-value>)',
+              neonAmber: 'rgb(var(--theme-neonAmber-rgb) / <alpha-value>)',
+              neonPurple: 'rgb(var(--theme-neonPurple-rgb) / <alpha-value>)',
+              chassisDark: 'rgb(var(--theme-chassisDark-rgb) / <alpha-value>)',
+              chassisPanel: 'rgb(var(--theme-chassisPanel-rgb) / <alpha-value>)',
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    :root {
+      --theme-neonPink: #ff2a85;
+      --theme-neonPink-rgb: 255 42 133;
+      --theme-neonCyan: #00f3ff;
+      --theme-neonCyan-rgb: 0 243 255;
+      --theme-neonAmber: #ffb703;
+      --theme-neonAmber-rgb: 255 183 3;
+      --theme-neonPurple: #b5179e;
+      --theme-neonPurple-rgb: 181 23 158;
+      --theme-chassisDark: #0b0c14;
+      --theme-chassisDark-rgb: 11 12 20;
+      --theme-chassisPanel: #141625;
+      --theme-chassisPanel-rgb: 20 22 37;
+      --theme-bgBase: #07080d;
+      --theme-bgBase-rgb: 7 8 13;
+      --theme-textPrimary: #f1f5f9;
+      --theme-textPrimary-rgb: 241 245 249;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: var(--theme-bgBase);
+      color: var(--theme-textPrimary);
+    }
+
+    #viewer {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: var(--theme-bgBase);
+    }
+
+    #status-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background-color: var(--theme-bgBase);
+      background-image:
+        radial-gradient(circle at 15% 20%, rgb(var(--theme-neonPink-rgb) / 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 85% 80%, rgb(var(--theme-neonCyan-rgb) / 0.14) 0%, transparent 45%),
+        linear-gradient(180deg, var(--theme-bgBase) 0%, #05060a 100%);
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    #status-overlay.hidden {
+      display: none;
+    }
+
+    .jukebox-arch {
+      border-radius: 2.5rem 2.5rem 1.25rem 1.25rem;
+      box-shadow:
+        0 0 25px rgb(var(--theme-neonPink-rgb) / 0.35),
+        0 0 60px rgb(var(--theme-neonCyan-rgb) / 0.18),
+        inset 0 0 25px rgb(var(--theme-neonPink-rgb) / 0.25);
+      border: 3px solid var(--theme-neonPink);
+      position: relative;
+    }
+
+    .jukebox-arch::before {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border-radius: 2.1rem 2.1rem 1rem 1rem;
+      border: 2px solid rgb(var(--theme-neonCyan-rgb) / 0.65);
+      box-shadow: 0 0 15px rgb(var(--theme-neonCyan-rgb) / 0.4), inset 0 0 12px rgb(var(--theme-neonCyan-rgb) / 0.25);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .neon-text-pink {
+      text-shadow: 0 0 8px rgb(var(--theme-neonPink-rgb) / 0.8), 0 0 20px rgb(var(--theme-neonPink-rgb) / 0.5);
+    }
+
+    .neon-text-cyan {
+      text-shadow: 0 0 8px rgb(var(--theme-neonCyan-rgb) / 0.8), 0 0 20px rgb(var(--theme-neonCyan-rgb) / 0.5);
+    }
+
+    .vinyl-disc {
+      background:
+        repeating-radial-gradient(
+          circle at center,
+          #111216 0px,
+          #111216 2px,
+          #1c1e26 3px,
+          #111216 4px
+        );
+      box-shadow:
+        0 12px 35px rgba(0, 0, 0, 0.85),
+        0 0 0 3px #232634,
+        inset 0 0 20px rgba(255, 255, 255, 0.08);
+      position: relative;
+    }
+
+    .vinyl-reflection {
+      background: conic-gradient(
+        from 45deg,
+        transparent 0deg,
+        rgba(255, 255, 255, 0.14) 25deg,
+        transparent 55deg,
+        transparent 180deg,
+        rgba(0, 243, 255, 0.12) 205deg,
+        transparent 235deg
+      );
+    }
+
+    @keyframes spinVinyl {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .vinyl-spinning {
+      animation: spinVinyl 2.8s linear infinite;
+    }
+
+    .vinyl-paused {
+      animation-play-state: paused;
+    }
+
+    @keyframes scanBar {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+
+    .loading-scan-bar {
+      animation: scanBar 1.4s ease-in-out infinite;
+    }
+
+    .keypad-btn {
+      background: linear-gradient(180deg, #272b40 0%, #161826 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 4px 0 #0a0b12, 0 6px 12px rgba(0, 0, 0, 0.6);
+      transition: all 0.1s ease;
+    }
+
+    .keypad-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0a0b12, 0 0 15px rgb(var(--theme-neonCyan-rgb) / 0.6);
+      border-color: var(--theme-neonCyan);
+      color: var(--theme-neonCyan);
+    }
+  </style>
+</head>
+<body class="select-none">
+  <div id="status-overlay">
+    <div class="jukebox-arch w-full max-w-md bg-chassisDark/95 backdrop-blur-md p-6 sm:p-8 relative">
+      <!-- Header -->
+      <div class="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-white/10">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-neonPink to-neonPurple flex items-center justify-center shadow-[0_0_20px_rgba(255,42,133,0.6)] shrink-0">
+            <i class="ph-fill ph-vinyl-record text-xl text-white animate-spin" style="animation-duration: 8s;"></i>
+          </div>
+          <div>
+            <h1 class="font-display text-xl sm:text-2xl font-black tracking-wider text-white neon-text-pink leading-none">
+              JUKEBOX
+            </h1>
+            <p class="text-[10px] font-mono text-slate-400 tracking-wider mt-1">MUSIC SELECTION SYSTEM</p>
+          </div>
+        </div>
+        <span class="px-2.5 py-1 rounded-lg bg-amber-400/10 border border-amber-400/40 font-display text-[10px] font-bold tracking-wider text-amber-300 shrink-0">
+          DEMO
+        </span>
+      </div>
+
+      <!-- Turntable Loading Stage -->
+      <div id="spinner" class="relative w-44 h-44 mx-auto mb-5 bg-gradient-to-b from-[#1a1d2e] to-[#0d0f18] rounded-3xl p-3 border border-white/10 shadow-[inset_0_4px_20px_rgba(0,0,0,0.85)] flex items-center justify-center overflow-hidden">
+        <div class="absolute inset-4 rounded-full bg-neonPink/20 blur-2xl"></div>
+        <div class="vinyl-disc vinyl-spinning w-36 h-36 rounded-full flex items-center justify-center relative z-10">
+          <div class="vinyl-reflection absolute inset-0 rounded-full pointer-events-none"></div>
+          <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-neonPink via-amber-500 to-neonCyan p-0.5 flex items-center justify-center shadow-inner">
+            <div class="w-full h-full rounded-full bg-[#131520] flex flex-col items-center justify-center text-center px-1 border border-white/20">
+              <span class="font-display text-[9px] font-black text-neonCyan tracking-widest">LIVE</span>
+              <span class="text-[7px] font-bold text-white uppercase tracking-wider mt-0.5">JUKEBOX</span>
+              <span class="text-[6px] text-slate-400 font-mono">33⅓ RPM</span>
+              <div class="w-2 h-2 rounded-full bg-[#090a10] border border-slate-600 mt-0.5"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error Emblem (shown only on failure) -->
+      <div id="error-emblem" class="hidden w-20 h-20 mx-auto mb-5 rounded-3xl bg-rose-500/15 border border-rose-500/50 items-center justify-center text-rose-400 shadow-[0_0_25px_rgba(244,63,94,0.25)]">
+        <i class="ph-fill ph-warning-octagon text-4xl"></i>
+      </div>
+
+      <!-- Now Loading / Status Display -->
+      <div class="bg-[#07090f] rounded-2xl p-4 border border-neonCyan/30 shadow-[inset_0_0_15px_rgba(0,243,255,0.12)] text-center">
+        <div class="flex items-center justify-between text-[11px] font-mono text-neonCyan mb-2">
+          <span class="flex items-center gap-1.5">
+            <span id="status-dot" class="w-2 h-2 rounded-full bg-neonCyan animate-ping"></span>
+            <span id="status-badge-text">CONNECTING</span>
+          </span>
+          <span class="px-2 py-0.5 rounded bg-white/5 text-neonAmber border border-neonAmber/30">GITHUB</span>
+        </div>
+
+        <p id="status-title" class="font-display text-sm sm:text-base font-bold text-white tracking-wide">
+          Loading Jukebox from GitHub...
+        </p>
+        <p id="status-detail" class="text-xs font-mono text-slate-400 mt-1.5 leading-relaxed break-words"></p>
+
+        <!-- Neon Loading Bar -->
+        <div id="loading-bar-wrap" class="mt-3.5 h-1.5 w-full bg-[#111322] rounded-full overflow-hidden border border-white/10">
+          <div class="loading-scan-bar h-full w-1/2 rounded-full bg-gradient-to-r from-neonCyan via-neonPurple to-neonPink shadow-[0_0_10px_rgba(0,243,255,0.6)]"></div>
+        </div>
+      </div>
+
+      <!-- Error Actions -->
+      <div id="error-actions" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-5">
+        <button
+          type="button"
+          id="retry-btn"
+          class="cursor-pointer py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-display text-xs font-bold tracking-wider flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(0,243,255,0.4)] transition active:scale-95"
+        >
+          <i class="ph-bold ph-arrows-clockwise text-base"></i>
+          <span>RETRY</span>
+        </button>
+        <a
+          class="keypad-btn py-2.5 px-4 rounded-xl text-slate-200 hover:text-neonPink font-display text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition"
+          href="https://github.com/Ergitnoso/Jukebox/blob/master/web/index.html"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <i class="ph-bold ph-arrow-square-out text-base text-neonPink"></i>
+          <span>OPEN IN GITHUB</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <iframe id="viewer" title="Jukebox"></iframe>
+
+  <script>
+    const OWNER = "Ergitnoso";
+    const REPO = "Jukebox";
+    const BRANCH = "master";
+    const FILE_PATH = "web/index.html";
+
+    const overlay = document.getElementById("status-overlay");
+    const spinner = document.getElementById("spinner");
+    const errorEmblem = document.getElementById("error-emblem");
+    const statusDot = document.getElementById("status-dot");
+    const statusBadgeText = document.getElementById("status-badge-text");
+    const statusTitle = document.getElementById("status-title");
+    const statusDetail = document.getElementById("status-detail");
+    const loadingBarWrap = document.getElementById("loading-bar-wrap");
+    const errorActions = document.getElementById("error-actions");
+    const retryBtn = document.getElementById("retry-btn");
+    const viewer = document.getElementById("viewer");
+
+    function injectBaseTag(html, assetBaseUrl) {
+      if (/<base\s/i.test(html)) {
+        return html;
+      }
+      const baseTag = `<base href="${assetBaseUrl}">`;
+      if (/<head[^>]*>/i.test(html)) {
+        return html.replace(/<head([^>]*)>/i, `<head$1>\n  ${baseTag}`);
+      }
+      return `${baseTag}\n${html}`;
+    }
+
+    function showLoading() {
+      overlay.classList.remove("hidden");
+      spinner.classList.remove("hidden");
+      errorEmblem.classList.add("hidden");
+      errorEmblem.classList.remove("flex");
+      loadingBarWrap.classList.remove("hidden");
+      errorActions.classList.add("hidden");
+      statusDot.className = "w-2 h-2 rounded-full bg-neonCyan animate-ping";
+      statusBadgeText.textContent = "CONNECTING";
+      statusTitle.textContent = "Loading Jukebox from GitHub...";
+      statusDetail.textContent = "Fetching the latest build and assets";
+    }
+
+    function showError(message) {
+      overlay.classList.remove("hidden");
+      spinner.classList.add("hidden");
+      errorEmblem.classList.remove("hidden");
+      errorEmblem.classList.add("flex");
+      loadingBarWrap.classList.add("hidden");
+      errorActions.classList.remove("hidden");
+      statusDot.className = "w-2 h-2 rounded-full bg-rose-500";
+      statusBadgeText.textContent = "ERROR";
+      statusTitle.textContent = "Failed to load content";
+      statusDetail.textContent = message || "Could not retrieve Jukebox from GitHub.";
+    }
+
+    async function resolveLatestRef() {
+      try {
+        const res = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/commits/${BRANCH}?t=${Date.now()}`,
+          {
+            cache: "no-store",
+            headers: { Accept: "application/vnd.github.v3+json" }
+          }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data.sha === "string" && data.sha.trim()) {
+            return data.sha.trim();
+          }
+        }
+      } catch (_) {
+        // Fallback to branch name if GitHub API is unreachable or rate-limited
+      }
+      return BRANCH;
+    }
+
+    async function fetchLatestHtml(ref) {
+      const cacheBuster = `t=${Date.now()}`;
+      const sources = [
+        `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${FILE_PATH}`,
+        `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${FILE_PATH}`
+      ];
+      let lastError = null;
+
+      for (const baseUrl of sources) {
+        try {
+          const response = await fetch(`${baseUrl}?${cacheBuster}`, { cache: "no-store" });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status} when requesting ${baseUrl}`);
+          }
+          const text = await response.text();
+          if (!text.trim()) {
+            throw new Error("The received file is empty.");
+          }
+          return text;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+
+      throw lastError || new Error("Unknown error while fetching the file.");
+    }
+
+    async function loadDemo() {
+      showLoading();
+      try {
+        const ref = await resolveLatestRef();
+        const assetBaseUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/web/`;
+        const rawHtml = await fetchLatestHtml(ref);
+        const preparedHtml = injectBaseTag(rawHtml, assetBaseUrl);
+
+        viewer.onload = () => {
+          overlay.classList.add("hidden");
+          try {
+            if (viewer.contentDocument && viewer.contentDocument.title) {
+              document.title = viewer.contentDocument.title;
+            }
+          } catch (_) {
+            // Ignore if not accessible
+          }
+        };
+
+        viewer.srcdoc = preparedHtml;
+      } catch (err) {
+        showError(err && err.message ? err.message : "Unknown error while loading Jukebox.");
+      }
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/Jukebox/service-worker.js', { scope: '/Jukebox/' }).catch(() => {});
+      });
+    }
+
+    retryBtn.addEventListener("click", loadDemo);
+    loadDemo();
+  </script>
+</body>
+</html>
